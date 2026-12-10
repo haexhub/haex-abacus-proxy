@@ -1,0 +1,11 @@
+node_modules/
+tmp/
+*.log
+.env
+.env.*
+!.env.example
+.DS_Store
+.worktrees/
+CLAUDE.md
+.claude/
+graphify-out/

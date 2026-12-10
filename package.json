@@ -1,0 +1,14 @@
+{
+  "name": "haex-abacus-proxy",
+  "version": "0.1.0",
+  "description": "OpenAI-compatible HTTP proxy that wraps the Abacus.AI CLI (`abacusai -p`) as a subprocess, so a ChatLLM sign-in can be used instead of an API key.",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test test/*.test.js"
+  }
+}
