@@ -27,7 +27,7 @@ RUN if [ "$TARGETARCH" != "amd64" ]; then \
       "https://static.abacus.ai/cli/releases/${ABACUS_VERSION}/abacusai-linux-x64.tar.gz" \
  && echo "${ABACUS_SHA256}  /tmp/abacusai.tar.gz" | sha256sum -c - \
  && mkdir -p /opt/abacusai \
- && tar -xzf /tmp/abacusai.tar.gz -C /opt/abacusai abacusai \
+ && tar -xzf /tmp/abacusai.tar.gz -C /opt/abacusai ./abacusai \
  && ln -s /opt/abacusai/abacusai /usr/local/bin/abacusai \
  && rm /tmp/abacusai.tar.gz
 
