@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "../src/server.js";
-import { runAbacus, buildArgs, buildEnv } from "../src/cli-run.js";
+import { runAbacus, buildArgs, buildEnv, settingsFile } from "../src/cli-run.js";
 import { fakeCli, tmpDir } from "./helpers.js";
 
 async function listen(opts) {
@@ -89,6 +89,11 @@ test("buildEnv/buildArgs isolate the CLI", () => {
   assert.deepEqual(args.slice(0, 3), ["-p", "--permission-mode", "plan"]);
   assert.ok(args.includes("--no-agents-md") && args.includes("--disallowed-tools"));
   assert.deepEqual(args.slice(-2), ["--model", "M"]);
+  const denied = args[args.indexOf("--disallowed-tools") + 1].split(",");
+  for (const tool of ["scrape_url_content", "web_search_text_only", "activate_connector_tools", "publish_artifact", "bash", "file_write"]) {
+    assert.ok(denied.includes(tool), `${tool} must be denied`);
+  }
+  assert.ok(JSON.parse(settingsFile()).permissions.deny.includes("scrape_url_content"));
 });
 
 test("runAbacus against a stub CLI: success, not_authenticated, is_error", async () => {

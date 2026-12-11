@@ -17,14 +17,26 @@ export class HttpError extends Error {
   }
 }
 
-// The proxy is a text backend: every tool is denied, in addition to the deny
-// rule in the settings file (belt and braces — see settingsFile()).
+// The proxy is a text backend, so every tool is denied. MEASURED LIMIT (CLI
+// 2.10.23): this only stops the CLI's LOCAL tools (bash, file_*, grep, glob).
+// Tools that run on Abacus' servers (scrape_url_content, web_search_text_only,
+// get_user_identity, activate_connector_tools, perform_subtask_*) ignore both
+// `deny *` and --disallowed-tools by name; the CLI has no switch for them.
+// Treat prompt text as able to reach the web and the account's connectors —
+// see README "Security". The native names are still listed (belt and braces).
 export const DEFAULT_DISALLOWED_TOOLS = [
+  // Names as declared by the CLI (2.10.23), from its own tool list.
+  "bash", "grep", "glob", "file_read", "batch_file_read", "file_write",
+  "file_str_replace", "todo_write", "web_search_text_only", "scrape_url_content",
+  "perform_subtask_explore", "perform_subtask_plan", "perform_subtask_general_purpose",
+  "perform_subtask_product_guide", "perform_subtask_implement", "publish_artifact",
+  "artifact_design_guide", "activate_connector_tools", "get_user_identity",
+  // Claude-style names.
   "Bash", "Read", "Write", "Edit", "Glob", "Grep", "LS", "WebFetch", "WebSearch",
 ];
 
 export function settingsFile() {
-  return JSON.stringify({ permissions: { deny: ["*"] } });
+  return JSON.stringify({ permissions: { deny: ["*", ...DEFAULT_DISALLOWED_TOOLS] } });
 }
 
 export function buildEnv({ dataDir, deviceCode, baseEnv = process.env }) {
