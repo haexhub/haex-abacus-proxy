@@ -5,27 +5,30 @@
 #
 # OpenAI-compatible proxy around the Abacus.AI CLI. The CLI is installed from
 # the vendor's release host and checked against a pinned SHA-256 (the vendor's
-# own install.sh verifies nothing). Only linux-x64 (AVX2) is pinned: that is
-# the build that was measured (haex-vault specs/096-abacus-delegate research).
-# Bump ABACUS_VERSION and ABACUS_SHA256 together, after checking the vendor's
-# Sigstore bundle (see that research, section 1).
+# own install.sh verifies nothing). linux-x64 (AVX2) and linux-arm64 are
+# pinned (haex-vault specs/096-abacus-delegate research; production runs on
+# arm64). Bump ABACUS_VERSION and both hashes together, after checking the
+# vendor's Sigstore bundle (see that research, section 1).
 
 FROM node:22-bookworm-slim
 
 ARG TARGETARCH
 ARG ABACUS_VERSION=2.10.23
-ARG ABACUS_SHA256=9523013ea09211bb6dd4bdf60704ffa577e0c31e17e4879d0310fb3883fa7afc
+ARG ABACUS_SHA256_AMD64=9523013ea09211bb6dd4bdf60704ffa577e0c31e17e4879d0310fb3883fa7afc
+ARG ABACUS_SHA256_ARM64=0b7a06da1eef368264b0ba684e20e4276b0568cc33161c1c97aef4497c444b17
 
 RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates curl tini \
  && rm -rf /var/lib/apt/lists/*
 
-RUN if [ "$TARGETARCH" != "amd64" ]; then \
-      echo "unsupported TARGETARCH: $TARGETARCH (only linux-x64 of the Abacus CLI is pinned)" >&2; exit 1; \
-    fi \
+RUN case "$TARGETARCH" in \
+      amd64) CLI_ARCH=x64;   CLI_SHA="$ABACUS_SHA256_AMD64" ;; \
+      arm64) CLI_ARCH=arm64; CLI_SHA="$ABACUS_SHA256_ARM64" ;; \
+      *) echo "unsupported TARGETARCH: $TARGETARCH" >&2; exit 1 ;; \
+    esac \
  && curl -fsSL -o /tmp/abacusai.tar.gz \
-      "https://static.abacus.ai/cli/releases/${ABACUS_VERSION}/abacusai-linux-x64.tar.gz" \
- && echo "${ABACUS_SHA256}  /tmp/abacusai.tar.gz" | sha256sum -c - \
+      "https://static.abacus.ai/cli/releases/${ABACUS_VERSION}/abacusai-linux-${CLI_ARCH}.tar.gz" \
+ && echo "${CLI_SHA}  /tmp/abacusai.tar.gz" | sha256sum -c - \
  && mkdir -p /opt/abacusai \
  && tar -xzf /tmp/abacusai.tar.gz -C /opt/abacusai ./abacusai \
  && ln -s /opt/abacusai/abacusai /usr/local/bin/abacusai \

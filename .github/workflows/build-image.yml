@@ -6,7 +6,7 @@
 # on default branch, or a pinned `:sha-<short>` for reproducible deploys).
 #
 # Mirrors haex-corp/.github/workflows/build-haex-corp-image.yml structure
-# (GHA cache, metadata-action tag scheme; amd64 only — see Dockerfile).
+# (GHA cache, metadata-action tag scheme; amd64 + arm64 — see Dockerfile).
 #
 # Security note: this workflow uses only github-native context vars
 # (repository_owner, actor, GITHUB_TOKEN) and outputs from the trusted
@@ -42,6 +42,9 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Set up QEMU (arm64 build)
+        uses: docker/setup-qemu-action@v4
+
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
 
@@ -71,6 +74,6 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          platforms: linux/amd64
+          platforms: linux/amd64,linux/arm64
           cache-from: type=gha
           cache-to: type=gha,mode=max

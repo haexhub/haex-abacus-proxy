@@ -55,7 +55,7 @@ Both vendor endpoints (`apps.abacus.ai/api/_authenticateDeviceForCodeLlm`,
   settings file and `--disallowed-tools`; the prompt additionally tells it not to
   use tools. **Verify once against a real account** that a prompt asking for `ls`
   runs nothing (the `deny *` pattern and the tool names are not measured).
-- The image pins CLI 2.10.23 (linux-x64, AVX2) by SHA-256. Bump version and hash
+- The image pins CLI 2.10.23 (linux-x64 AVX2 and linux-arm64) by SHA-256. Bump version and hashes
   together after checking the vendor's Sigstore bundle.
 - Abacus' terms are silent about automated use of the CLI and its sign-in
   endpoints (haex-vault research §7); this is the operator's decision.
