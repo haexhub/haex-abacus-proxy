@@ -112,6 +112,29 @@ test("runAbacus against a stub CLI: success, not_authenticated, is_error", async
   await assert.rejects(runAbacus({ bin, dataDir, deviceCode: "", prompt: "p" }), { status: 401 });
 });
 
+test("runAbacus maps the daily usage limit (exit 0, empty result, [error] on stderr) to 429", async () => {
+  const dataDir = tmpDir();
+  const limit = fakeCli(
+    tmpDir(),
+    `cat >/dev/null; echo '{"type":"result","subtype":"success","is_error":false,"result":"","errors":[]}'; echo "[error] You've reached today's usage limit for included models. It resets in about 2 hours, or buy credits to keep going now." >&2`,
+  );
+  await assert.rejects(runAbacus({ bin: limit, dataDir, deviceCode: "DC", prompt: "p" }), (err) => {
+    assert.equal(err.status, 429);
+    assert.equal(err.code, "usage_limit_reached");
+    assert.match(err.message, /resets in about 2 hours/);
+    return true;
+  });
+
+  // An empty answer without an error line stays a normal (empty) completion.
+  const empty = fakeCli(tmpDir(), `cat >/dev/null; echo '{"type":"result","is_error":false,"result":""}'`);
+  const ok = await runAbacus({ bin: empty, dataDir, deviceCode: "DC", prompt: "p" });
+  assert.equal(ok.text, "");
+
+  // A non-empty answer is not turned into a failure by an unrelated [error] line.
+  const noisy = fakeCli(tmpDir(), `cat >/dev/null; echo '{"type":"result","is_error":false,"result":"pong"}'; echo "[error] something unrelated" >&2`);
+  assert.equal((await runAbacus({ bin: noisy, dataDir, deviceCode: "DC", prompt: "p" })).text, "pong");
+});
+
 test("the prompt reaches the CLI on stdin and the secret only via env", async () => {
   const dataDir = tmpDir();
   const bin = fakeCli(tmpDir(), `p=$(cat); printf '{"type":"result","is_error":false,"result":"%s|%s"}' "$p" "$CODELLM_DEVICE_CODE"`);

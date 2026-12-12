@@ -51,6 +51,12 @@ Both vendor endpoints (`apps.abacus.ai/api/_authenticateDeviceForCodeLlm`,
 - Every request is one agent turn that **spends plan credits** (≈0.16 with a flash
   model up to ≈2–3 with the default `ROUTE_LLM`, per haex-vault's measurements).
   Prefer an explicit cheap model for bulk work.
+- **Daily usage limit.** When the account has used up its allowance for the
+  included models, the CLI exits 0 with an empty result and prints only
+  `[error] You've reached today's usage limit ... resets in about N hours` on
+  stderr. The proxy answers that with **HTTP 429** (`usage_limit_reached`) and
+  the CLI's message, so a caller can tell an outage from an empty completion.
+  The limit covers every included model, an explicit one like DeepSeek too.
 - **Security (measured on CLI 2.10.23).** The CLI runs in an empty throwaway
   directory, in `plan` mode, with `deny *` and `--disallowed-tools`. That hard-
   blocks the local tools (bash, file_read/write, grep, glob: "Tool was denied by
