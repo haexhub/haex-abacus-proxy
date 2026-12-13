@@ -82,9 +82,21 @@ export function mapFailure({ reason, message }) {
   if (reason === "not_authenticated") return new HttpError(401, "Abacus-Login fehlt oder ist abgelaufen.", "not_authenticated");
   if (reason === "access_denied") return new HttpError(403, `Abacus verweigert den Zugriff: ${text}`, "access_denied");
   if (reason === "network_unreachable") return new HttpError(502, "Abacus.AI nicht erreichbar.", "network_unreachable");
+  // Checked before the credit pattern: the daily-limit message also says
+  // "buy credits to keep going", which is not an exhausted balance.
+  if (/usage limit|resets in/i.test(text)) return new HttpError(429, `Abacus-Tageslimit erreicht: ${text}`, "usage_limit_reached");
   if (/credit|quota|billing|insufficient/i.test(text)) return new HttpError(402, `Abacus-Credits erschöpft: ${text}`, "insufficient_quota");
   if (/rate.?limit|too many/i.test(text)) return new HttpError(429, `Abacus-Rate-Limit: ${text}`, "rate_limit_exceeded");
   return new HttpError(502, `Abacus-CLI fehlgeschlagen: ${text}`, reason || "upstream_error");
+}
+
+/** The CLI reports some failures only as an `[error] ...` line on stderr while
+ *  still exiting 0 with `is_error:false` and an empty result (measured with
+ *  CLI 2.10.23: "You've reached today's usage limit for included models"). */
+function stderrErrorLine(stderr) {
+  const lines = String(stderr).split("\n").map((l) => l.trim());
+  const line = lines.reverse().find((l) => l.startsWith("[error]"));
+  return line ? line.replace(/^\[error\]\s*/, "") : "";
 }
 
 function parseResult(stdout) {
@@ -173,9 +185,14 @@ export async function runAbacus({
       child.on("error", (err) => done(reject, new HttpError(502, `Abacus-CLI nicht startbar: ${err.message}`, "spawn_failed")));
       child.on("close", (code) => {
         const result = parseResult(stdout);
-        if (code !== 0 || !result || result.is_error) {
+        const cliError = stderrErrorLine(stderr);
+        // An empty answer together with an [error] line is a failure, not an
+        // empty completion: the caller would otherwise read it as "the model
+        // returned no extraction" and count it against the auction.
+        const emptyWithError = !!result && !result.is_error && !String(result.result ?? "").trim() && !!cliError;
+        if (code !== 0 || !result || result.is_error || emptyWithError) {
           const fatal = fatalReason(stderr);
-          const message = fatal?.message || (Array.isArray(result?.errors) && result.errors.join("; ")) || String(result?.result ?? "") || stderr.trim().split("\n").pop();
+          const message = fatal?.message || (Array.isArray(result?.errors) && result.errors.join("; ")) || String(result?.result ?? "") || cliError || stderr.trim().split("\n").pop();
           return done(reject, mapFailure({ reason: fatal?.reason ?? "", message: message ?? "" }));
         }
         done(resolve, {
